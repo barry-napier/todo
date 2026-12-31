@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { preview } from "vite";
 
-const seconds = 20;
+const seconds = 60;
 const server = await preview({ logLevel: "warn", preview: { host: "127.0.0.1", port: 4100, strictPort: false } });
 const child = spawn("bombadil", ["browser", "test", "--headless", "--exit-on-violation", "--no-screenshots",
   "--time-limit", `${seconds}s`, server.resolvedUrls.local[0], "checks/rules.ts"], { stdio: "inherit" });
