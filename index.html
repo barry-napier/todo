@@ -9,16 +9,17 @@
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <header><h1><a href="/">Todo</a></h1></header>
+    <header><h1><a href="./">Todo</a></h1></header>
     <main>
       <form id="add">
-        <input aria-label="New item" placeholder="What needs doing?" autocomplete="off" enterkeyhint="done">
+        <input aria-label="New item" placeholder="What needs doing?" maxlength="2000" autocomplete="off" enterkeyhint="done">
         <button>Add</button>
       </form>
       <p id="problem" role="alert"></p>
       <p id="summary" role="status"></p>
       <p id="undo" role="status" hidden><span></span> <button>Undo</button></p>
       <ul id="list"></ul>
+      <p id="sync" hidden><span>Only on this device.</span> <button>Sign in to sync</button></p>
     </main>
   </body>
 </html>
