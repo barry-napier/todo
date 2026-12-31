@@ -21,6 +21,10 @@ export function addTodo(todos: readonly Todo[], { id, text }: { id: string; text
   return trimmed ? [...todos, { id, text: trimmed, done: false }] : todos;
 }
 
+export function tickTodo(todos: readonly Todo[], id: string, done: boolean): readonly Todo[] {
+  return todos.map((todo) => (todo.id === id ? { ...todo, done } : todo));
+}
+
 export function saveTodos(storage: Storage, todos: readonly Todo[]): void {
   storage.setItem(SAVED, JSON.stringify(todos));
 }

@@ -1,4 +1,4 @@
-import { addTodo, changeSaved, describeList, loadTodos, SAVED, type Todo } from "./core/list.ts";
+import { addTodo, changeSaved, describeList, loadTodos, SAVED, tickTodo, type Todo } from "./core/list.ts";
 
 function find<T extends Element>(selector: string, kind: new () => T): T {
   const found = document.querySelector(selector);
@@ -16,11 +16,26 @@ let canSave = true;
 
 function show(): void {
   summary.textContent = describeList(todos);
-  list.replaceChildren(...todos.map((todo) => {
-    const item = document.createElement("li");
-    item.textContent = todo.text;
-    return item;
-  }));
+  // The list is built again each time, so put the keyboard back where it was.
+  const focused = document.activeElement?.id;
+  list.replaceChildren(...todos.map(row));
+  if (focused) document.getElementById(focused)?.focus();
+}
+
+function row(todo: Todo): HTMLLIElement {
+  const item = document.createElement("li"), label = document.createElement("label");
+  const box = document.createElement("input"), text = document.createElement("span");
+  box.type = "checkbox";
+  box.id = `tick-${todo.id}`;
+  box.checked = todo.done;
+  box.addEventListener("change", () => {
+    const done = box.checked;
+    change((now) => tickTodo(now, todo.id, done));
+  });
+  text.textContent = todo.text;
+  label.append(box, text);
+  item.append(label);
+  return item;
 }
 
 // From here on the list lives on this page only. Saving again later could write over a good list.
