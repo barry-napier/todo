@@ -1,4 +1,4 @@
-import { addTodo, changeSaved, describeList, loadTodos, SAVED, tickTodo, type Todo } from "./core/list.ts";
+import { addTodo, changeSaved, describeList, editTodo, loadTodos, putBack, type Removed, removeTodo, SAVED, tickTodo, type Todo } from "./core/list.ts";
 
 function find<T extends Element>(selector: string, kind: new () => T): T {
   const found = document.querySelector(selector);
@@ -7,19 +7,40 @@ function find<T extends Element>(selector: string, kind: new () => T): T {
 }
 const summary = find("#summary", HTMLElement);
 const problem = find("#problem", HTMLElement);
+const undo = find("#undo", HTMLElement);
+const undoText = find("#undo span", HTMLElement);
+const undoButton = find("#undo button", HTMLButtonElement);
 const list = find("#list", HTMLUListElement);
 const form = find("#add", HTMLFormElement);
 const input = find("#add input", HTMLInputElement);
 
 let todos: readonly Todo[] = [];
 let canSave = true;
+let editing: { id: string; text: string } | null = null;
+let deleted: Removed | null = null;
 
 function show(): void {
   summary.textContent = describeList(todos);
+  undo.hidden = !deleted;
+  undoText.textContent = deleted ? `Deleted “${deleted.todo.text}”.` : "";
   // The list is built again each time, so put the keyboard back where it was.
   const focused = document.activeElement?.id;
-  list.replaceChildren(...todos.map(row));
-  if (focused) document.getElementById(focused)?.focus();
+  list.replaceChildren(...todos.map((todo) => (editing?.id === todo.id ? editRow(editing) : row(todo))));
+  if (focused) focus(focused);
+}
+
+function focus(id: string): void {
+  document.getElementById(id)?.focus();
+}
+
+function button(text: string, id: string, label: string, press: () => void): HTMLButtonElement {
+  const made = document.createElement("button");
+  made.type = "button";
+  made.id = id;
+  made.textContent = text;
+  made.setAttribute("aria-label", label);
+  made.addEventListener("click", press);
+  return made;
 }
 
 function row(todo: Todo): HTMLLIElement {
@@ -34,7 +55,46 @@ function row(todo: Todo): HTMLLIElement {
   });
   text.textContent = todo.text;
   label.append(box, text);
-  item.append(label);
+  item.append(label, button("Edit", `edit-${todo.id}`, `Edit ${todo.text}`, () => {
+    editing = { id: todo.id, text: todo.text };
+    show();
+    focus(`text-${todo.id}`);
+  }), button("Delete", `delete-${todo.id}`, `Delete ${todo.text}`, () => {
+    let removed: Removed | null = null;
+    change((now) => {
+      const result = removeTodo(now, todo.id);
+      removed = result.removed;
+      return result.todos;
+    });
+    deleted = removed;
+    show();
+    undoButton.focus();
+  }));
+  return item;
+}
+
+function editRow(draft: { id: string; text: string }): HTMLLIElement {
+  const item = document.createElement("li"), edit = document.createElement("form");
+  const text = document.createElement("input"), save = document.createElement("button");
+  const close = () => {
+    editing = null;
+    show();
+    focus(`edit-${draft.id}`);
+  };
+  text.id = `text-${draft.id}`;
+  text.value = draft.text;
+  text.autocomplete = "off";
+  text.setAttribute("aria-label", "Change the text");
+  text.addEventListener("input", () => { draft.text = text.value; });
+  save.textContent = "Save";
+  edit.addEventListener("submit", (event) => {
+    event.preventDefault();
+    change((now) => editTodo(now, draft.id, draft.text));
+    close();
+  });
+  edit.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  edit.append(text, save, button("Cancel", `cancel-${draft.id}`, "Cancel the change", close));
+  item.append(edit);
   return item;
 }
 
@@ -71,9 +131,20 @@ form.addEventListener("submit", (event) => {
   input.focus();
 });
 
-// Another tab changed the list.
+undoButton.addEventListener("click", () => {
+  const removed = deleted;
+  if (!removed) return;
+  deleted = null;
+  change((now) => putBack(now, removed));
+  focus(`tick-${removed.todo.id}`);
+});
+
+// Another tab changed the list. Undo goes, because the last delete may now be one made over there.
 addEventListener("storage", (event) => {
-  if (canSave && (event.key === SAVED || event.key === null)) load();
+  if (canSave && (event.key === SAVED || event.key === null)) {
+    deleted = null;
+    load();
+  }
 });
 
 load();
