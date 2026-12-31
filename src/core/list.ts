@@ -25,6 +25,26 @@ export function tickTodo(todos: readonly Todo[], id: string, done: boolean): rea
   return todos.map((todo) => (todo.id === id ? { ...todo, done } : todo));
 }
 
+export function editTodo(todos: readonly Todo[], id: string, text: string): readonly Todo[] {
+  const trimmed = text.trim();
+  return trimmed ? todos.map((todo) => (todo.id === id ? { ...todo, text: trimmed } : todo)) : todos;
+}
+
+// What Undo needs to put a deleted item back.
+export interface Removed {
+  todo: Todo;
+  place: number;
+}
+
+export function removeTodo(todos: readonly Todo[], id: string): { todos: readonly Todo[]; removed: Removed | null } {
+  const place = todos.findIndex((todo) => todo.id === id), todo = todos[place];
+  return todo ? { todos: todos.toSpliced(place, 1), removed: { todo, place } } : { todos, removed: null };
+}
+
+export function putBack(todos: readonly Todo[], { todo, place }: Removed): readonly Todo[] {
+  return todos.some(({ id }) => id === todo.id) ? todos : todos.toSpliced(place, 0, todo);
+}
+
 export function saveTodos(storage: Storage, todos: readonly Todo[]): void {
   storage.setItem(SAVED, JSON.stringify(todos));
 }
