@@ -10,6 +10,14 @@
   </head>
   <body>
     <header><h1><a href="/">Todo</a></h1></header>
-    <main></main>
+    <main>
+      <form id="add">
+        <input aria-label="New item" placeholder="What needs doing?" autocomplete="off" enterkeyhint="done">
+        <button>Add</button>
+      </form>
+      <p id="problem" role="alert"></p>
+      <p id="summary" role="status"></p>
+      <ul id="list"></ul>
+    </main>
   </body>
 </html>
