@@ -95,3 +95,8 @@ form,
   color: light-dark(#b00020, #ff8a80);
   font-weight: 600;
 }
+
+#sync {
+  margin-top: 2rem;
+  font-size: 0.875rem;
+}

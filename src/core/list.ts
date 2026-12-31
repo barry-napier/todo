@@ -8,6 +8,8 @@ export interface Todo {
 // The parts of localStorage that saving needs.
 export type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
+export type Change = (todos: readonly Todo[]) => readonly Todo[];
+
 export const SAVED = "todos";
 
 // The line above the list.
@@ -79,9 +81,11 @@ export function saveTodos(storage: Storage, todos: readonly Todo[]): void {
 }
 
 // Changes the list as it is saved now, because another tab may have changed it since this one last looked.
-export function changeSaved(storage: Storage, change: (todos: readonly Todo[]) => readonly Todo[]): readonly Todo[] {
+export function changeSaved(storage: Storage, change: Change, beforeSaving?: (before: readonly Todo[], after: readonly Todo[]) => void): readonly Todo[] {
   const before = loadTodos(storage), after = change(before);
-  if (after !== before) saveTodos(storage, after);
+  if (after === before) return before;
+  beforeSaving?.(before, after);
+  saveTodos(storage, after);
   return after;
 }
 
@@ -107,7 +111,7 @@ function parse(saved: string): readonly Todo[] | null {
   }
 }
 
-function isTodo(value: unknown): value is Todo {
+export function isTodo(value: unknown): value is Todo {
   if (typeof value !== "object" || value === null) return false;
   const { id, text, done, due } = value as Partial<Record<keyof Todo, unknown>>;
   return typeof id === "string" && typeof text === "string" && typeof done === "boolean" &&

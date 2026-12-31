@@ -1,4 +1,6 @@
-import { addTodo, changeSaved, describeDue, describeList, editTodo, loadTodos, putBack, type Removed, removeTodo, SAVED, setDue, tickTodo, type Todo } from "./core/list.ts";
+import { addTodo, describeDue, describeList, editTodo, loadTodos, putBack, type Removed, removeTodo, SAVED, setDue, tickTodo, type Todo } from "./core/list.ts";
+import { changeAndMark, syncOnce } from "./core/sync.ts";
+import { Refused, send, signIn, signOut, whenSignedIn } from "./remote.ts";
 
 function find<T extends Element>(selector: string, kind: new () => T): T {
   const found = document.querySelector(selector);
@@ -13,6 +15,8 @@ const undoButton = find("#undo button", HTMLButtonElement);
 const list = find("#list", HTMLUListElement);
 const form = find("#add", HTMLFormElement);
 const input = find("#add input", HTMLInputElement);
+const syncText = find("#sync span", HTMLElement);
+const syncButton = find("#sync button", HTMLButtonElement);
 
 interface Draft {
   id: string;
@@ -106,6 +110,7 @@ function editRow(draft: Draft): HTMLLIElement {
   text.id = `text-${draft.id}`;
   text.value = draft.text;
   text.autocomplete = "off";
+  text.maxLength = input.maxLength;
   text.setAttribute("aria-label", "Change the text");
   text.addEventListener("input", () => { draft.text = text.value; });
   const due = document.createElement("input");
@@ -145,12 +150,13 @@ function load(): void {
 
 function change(next: (todos: readonly Todo[]) => readonly Todo[]): void {
   try {
-    todos = canSave ? changeSaved(localStorage, next) : next(todos);
+    todos = canSave ? changeAndMark(localStorage, next, Date.now()) : next(todos);
   } catch {
     todos = next(todos);
     stopSaving();
   }
   show();
+  void sync();
 }
 
 form.addEventListener("submit", (event) => {
@@ -176,6 +182,52 @@ addEventListener("storage", (event) => {
     load();
   }
 });
+
+let signedIn = false;
+let syncing = false;
+let syncAgain = false;
+
+async function sync(): Promise<void> {
+  if (!signedIn || !canSave) return;
+  if (syncing) {
+    syncAgain = true;
+    return;
+  }
+  syncing = true;
+  try {
+    await syncOnce(localStorage, send);
+    syncText.textContent = "In step with your other devices.";
+    const now = loadTodos(localStorage);
+    if (JSON.stringify(now) !== JSON.stringify(todos)) load();
+  } catch (error) {
+    syncText.textContent = error instanceof Refused ? "This account cannot sync here." : "Not in step yet. Trying again soon.";
+  } finally {
+    syncing = false;
+  }
+  if (syncAgain) {
+    syncAgain = false;
+    void sync();
+  }
+}
+
+// The random clicks run on 127.0.0.1. They must not wander off to sign in, or be shown a kept copy.
+if (location.hostname !== "127.0.0.1") {
+  find("#sync", HTMLElement).hidden = false;
+  whenSignedIn((now) => {
+    if (now === signedIn) return;
+    signedIn = now;
+    syncText.textContent = now ? "Getting in step…" : "Only on this device.";
+    syncButton.textContent = now ? "Sign out" : "Sign in to sync";
+    void sync();
+  });
+  syncButton.addEventListener("click", () => {
+    (signedIn ? signOut() : signIn()).catch(() => { syncText.textContent = "That did not work. Are you online?"; });
+  });
+  addEventListener("online", () => void sync());
+  navigator.serviceWorker.register("./sw.js").catch(() => { /* It still works, but only opens with a connection. */ });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) void sync(); });
+  setInterval(() => { if (!document.hidden) void sync(); }, 30_000);
+}
 
 load();
 // The app may still be open when the day changes.
